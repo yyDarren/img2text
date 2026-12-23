@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="批量识别图片和 PDF 中的文字，支持复制文本和导出坐标。">
+    <title>OCR 工作台</title>
+    <link rel="icon" href="/ui/favicon.png" type="image/png">
+    <link rel="stylesheet" href="/ui/style.css">
+    <script src="/ui/app.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="shell topbar-inner">
+            <a class="brand" href="/" aria-label="OCR 工作台首页">
+                <span class="brand-icon" aria-hidden="true"><i></i></span>
+                <span>OCR 工作台</span>
+            </a>
+            <a class="docs-link" href="/docs">API 文档 <span aria-hidden="true">↗</span></a>
+        </div>
+    </header>
+
+    <main class="shell">
+        <div class="intro">
+            <h1>图片与 PDF 转文字</h1>
+            <p>将文件加入识别队列，按文件查看文本或导出坐标。</p>
+        </div>
+
+        <div class="workspace">
+            <section class="panel upload-panel" aria-labelledby="upload-title">
+                <div class="panel-header">
+                    <h2 id="upload-title">上传文件</h2>
+                    <button type="button" id="clear-files" class="text-button" hidden>清空</button>
+                </div>
+
+                <form id="ocr-form">
+                    <input id="files" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff,.pdf" hidden>
+                    <div class="drop-zone" id="drop-zone">
+                        <span class="upload-icon" aria-hidden="true"><i></i></span>
+                        <p>拖拽图片或 PDF 到这里</p>
+                        <button type="button" class="button secondary" id="choose-files">选择文件</button>
+                    </div>
+                    <p class="formats">JPG、PNG、WebP、BMP、TIFF、PDF</p>
+                    <ul id="file-list" class="file-list" aria-label="待识别文件" hidden></ul>
+                    <p id="upload-error" class="notice error" role="alert" hidden></p>
+                    <button id="submit-ocr" class="button primary" type="submit" disabled>开始识别 <span aria-hidden="true">→</span></button>
+                    <p class="upload-limits">每批最多 20 个文件 · 单个 25 MiB · 总计 100 MiB</p>
+                </form>
+            </section>
+
+            <section class="panel result-panel" aria-labelledby="result-title" id="result-panel">
+                <div class="panel-header">
+                    <h2 id="result-title">识别结果</h2>
+                    <button type="button" id="download-json" class="text-button" hidden>导出 JSON <span aria-hidden="true">↓</span></button>
+                </div>
+
+                <div id="result-placeholder" class="placeholder" role="status">
+                    <span class="result-icon" aria-hidden="true"><i></i></span>
+                    <p id="placeholder-title">暂无识别结果</p>
+                    <span id="placeholder-text">上传文件并开始识别后，文本将显示在这里。</span>
+                </div>
+
+                <div id="result-content" hidden>
+                    <p id="batch-status" class="batch-status" role="status"></p>
+                    <div class="result-selectors">
+                        <label for="result-file">文件
+                            <select id="result-file"></select>
+                        </label>
+                        <label for="result-page" id="page-selector">页码
+                            <select id="result-page"></select>
+                        </label>
+                    </div>
+                    <p id="file-error" class="notice error" role="status" hidden></p>
+                    <div class="text-result" id="text-result">
+                        <div class="text-toolbar">
+                            <span id="page-info"></span>
+                            <button type="button" class="text-button" id="copy-text">复制本页</button>
+                        </div>
+                        <pre id="recognized-text" tabindex="0" aria-label="识别文本"></pre>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <footer class="footer">
+            <span><i aria-hidden="true"></i> RapidOCR 本地识别</span>
+            <span>支持 MCP Streamable HTTP</span>
+        </footer>
+    </main>
+</body>
+</html>

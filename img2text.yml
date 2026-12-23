@@ -1,0 +1,27 @@
+services:
+  img2text:
+    image: yydarren/img2text-bin:v1.0-gpu
+    container_name: img2text
+    restart: unless-stopped
+    working_dir: /app
+    command: ["./run_app"]
+    ports:
+      - 8095:8000
+    # environment:
+    #   NLTK_DATA: /data/nltk-data
+    volumes:
+      - /data/nlp_weights/rapidocr:/data/rapidocr
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - my_network
+
+networks:
+  my_network:
+    external: true
+
