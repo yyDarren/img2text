@@ -22,11 +22,10 @@ img2text 用于批量识别图片和 PDF，提取可复制的文字，以及每�
 
 ### Windows 源码运行
 
-项目使用 Python 3.10。先确认 [configs/config.ini](configs/config.ini) 中的 `model_dir` 指向本机权重目录，再在项目目录执行以下 PowerShell 命令。
+Windows 默认使用本机的 `nlp_env`（Python 3.10）。先确认 [configs/config.ini](configs/config.ini) 中的 `model_dir` 指向本机权重目录，再在项目目录执行以下 PowerShell 命令。
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+& "$env:USERPROFILE\nlp_env\Scripts\python.exe" -m pip install -r requirements.txt
 .\start.bat
 ```
 
@@ -166,14 +165,14 @@ asyncio.run(main())
 Windows 默认安装 CPU 版 ONNX Runtime。本机已有可用的 CUDA 12 和 cuDNN 9 时，可安装 GPU 版到独立目录。`start.bat` 会优先加载该目录。 [ONNX Runtime CUDA 运行要求](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install --no-deps --upgrade --target .gpu-runtime onnxruntime-gpu==1.23.2
+& "$env:USERPROFILE\nlp_env\Scripts\python.exe" -m pip install --no-deps --upgrade --target .gpu-runtime onnxruntime-gpu==1.23.2
 ```
 
 ### 启动脚本环境变量
 
 | 变量 | 用途 |
 | --- | --- |
-| `IMG2TEXT_PYTHON` | 指定 Python 解释器。Windows 默认使用项目的 `.venv\Scripts\python.exe`，Linux 启动脚本默认使用 `/opt/venv/bin/python`。 |
+| `IMG2TEXT_PYTHON` | 指定 Python 解释器。Windows 默认使用 `%USERPROFILE%\nlp_env\Scripts\python.exe`，Linux 启动脚本默认使用 `/opt/venv/bin/python`。 |
 | `IMG2TEXT_DEPS_DIR` | 指定 Linux 启动脚本的 OCR 依赖目录，默认为 `/opt/img2text-deps`。 |
 
 ## PyInstaller 打包与部署

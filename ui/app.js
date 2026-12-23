@@ -1,3 +1,5 @@
+import { PagePreview } from "./page-preview.js";
+
 const byId = (id) => document.getElementById(id);
 const fileInput = byId("files");
 const fileList = byId("file-list");
@@ -12,8 +14,10 @@ const resultPlaceholder = byId("result-placeholder");
 const downloadJson = byId("download-json");
 const resultFile = byId("result-file");
 const resultPage = byId("result-page");
+const textResult = byId("text-result");
 const recognizedText = byId("recognized-text");
 const copyText = byId("copy-text");
+const pagePreview = new PagePreview(byId("page-preview"));
 
 const maxFiles = 20;
 const mib = 1024 * 1024;
@@ -22,6 +26,7 @@ let queue = [];
 let pending = false;
 let result = null;
 let entries = [];
+let resultFiles = new Map();
 
 function showError(message = "") {
     uploadError.textContent = message;
@@ -94,6 +99,8 @@ function addFiles(files) {
 }
 
 function updatePlaceholder(title, message) {
+    pagePreview.reset();
+    resultFiles.clear();
     byId("placeholder-title").textContent = title;
     byId("placeholder-text").textContent = message;
     resultPlaceholder.hidden = false;
@@ -113,6 +120,9 @@ function renderPage() {
     recognizedText.scrollTop = 0;
     copyText.disabled = !page.text;
     copyText.textContent = "复制本页";
+
+    const [filename, file] = entries[Number(resultFile.value)];
+    pagePreview.show(resultFiles.get(filename), file, page);
 }
 
 function renderFile() {
@@ -122,17 +132,24 @@ function renderFile() {
     error.hidden = !failed;
     error.textContent = failed ? file.message : "";
     byId("page-selector").hidden = failed;
-    byId("text-result").hidden = failed;
-    if (failed) return;
+    textResult.hidden = failed;
+    if (failed) {
+        pagePreview.reset();
+        return;
+    }
 
-    resultPage.replaceChildren(...file.pages.map((page, index) => new Option(`第 ${page.page} 页`, index)));
+    const unit = file.type === "pdf" ? "页" : "帧";
+    byId("page-selector-label").textContent = file.type === "pdf" ? "页码" : "帧号";
+    resultPage.replaceChildren(...file.pages.map((page, index) => new Option(`第 ${page.page} ${unit}`, index)));
     resultPage.value = "0";
     renderPage();
 }
 
-function renderResult(data) {
+function renderResult(data, files) {
     result = data;
     entries = Object.entries(data.results);
+    resultFiles = files;
+    textResult.open = false;
     const succeeded = entries.filter(([, file]) => file.status === "ok").length;
     const failed = entries.length - succeeded;
     byId("batch-status").textContent = `已处理 ${entries.length} 个文件 · ${succeeded} 个成功${failed ? ` · ${failed} 个失败` : ""}`;
@@ -141,10 +158,10 @@ function renderResult(data) {
     )));
     const firstSuccess = entries.findIndex(([, file]) => file.status === "ok");
     resultFile.value = String(Math.max(0, firstSuccess));
-    renderFile();
     downloadJson.hidden = false;
     resultPlaceholder.hidden = true;
     resultContent.hidden = false;
+    renderFile();
 }
 
 chooseFiles.addEventListener("click", () => fileInput.click());
@@ -185,6 +202,7 @@ byId("ocr-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (pending || !queue.length) return;
     const form = new FormData();
+    const submittedFiles = new Map(queue.map((file) => [file.name, file]));
     for (const file of queue) form.append("files", file);
 
     pending = true;
@@ -201,7 +219,7 @@ byId("ocr-form").addEventListener("submit", async (event) => {
         if (!data?.results || !Object.keys(data.results).length) {
             throw new Error("服务未返回有效的识别结果。");
         }
-        renderResult(data);
+        renderResult(data, submittedFiles);
     } catch (error) {
         showError(error instanceof TypeError ? "无法连接 OCR 服务，请检查连接后重试。" : error.message);
         updatePlaceholder("识别未完成", "请检查上传区的提示后重试。");

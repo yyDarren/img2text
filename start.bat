@@ -2,9 +2,10 @@
 setlocal DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
 
-if not defined IMG2TEXT_PYTHON set "IMG2TEXT_PYTHON=.venv\Scripts\python.exe"
+if not defined IMG2TEXT_PYTHON set "IMG2TEXT_PYTHON=%USERPROFILE%\nlp_env\Scripts\python.exe"
 if not exist "%IMG2TEXT_PYTHON%" (
-    echo Run python -m venv .venv and install requirements.txt first.
+    echo Python interpreter not found at "%IMG2TEXT_PYTHON%".
+    echo Install nlp_env or set IMG2TEXT_PYTHON to an existing interpreter.
     popd
     exit /b 1
 )

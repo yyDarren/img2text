@@ -7,7 +7,7 @@
     <title>OCR 工作台</title>
     <link rel="icon" href="/ui/favicon.png" type="image/png">
     <link rel="stylesheet" href="/ui/style.css">
-    <script src="/ui/app.js" defer></script>
+    <script src="/ui/app.js" type="module"></script>
 </head>
 <body>
     <header class="topbar">
@@ -19,13 +19,8 @@
             <a class="docs-link" href="/docs">API 文档 <span aria-hidden="true">↗</span></a>
         </div>
     </header>
-
     <main class="shell">
-        <div class="intro">
-            <h1>图片与 PDF 转文字</h1>
-            <p>将文件加入识别队列，按文件查看文本或导出坐标。</p>
-        </div>
-
+            <p></p>
         <div class="workspace">
             <section class="panel upload-panel" aria-labelledby="upload-title">
                 <div class="panel-header">
@@ -66,18 +61,38 @@
                         <label for="result-file">文件
                             <select id="result-file"></select>
                         </label>
-                        <label for="result-page" id="page-selector">页码
+                        <label for="result-page" id="page-selector">
+                            <span id="page-selector-label">页码</span>
                             <select id="result-page"></select>
                         </label>
                     </div>
                     <p id="file-error" class="notice error" role="status" hidden></p>
-                    <div class="text-result" id="text-result">
-                        <div class="text-toolbar">
+                    <details class="text-result" id="text-result">
+                        <summary class="text-summary">
+                            <span class="text-summary-title">识别文本</span>
                             <span id="page-info"></span>
+                        </summary>
+                        <div class="text-toolbar">
                             <button type="button" class="text-button" id="copy-text">复制本页</button>
                         </div>
                         <pre id="recognized-text" tabindex="0" aria-label="识别文本"></pre>
-                    </div>
+                    </details>
+                    <section id="page-preview" class="page-preview" aria-labelledby="preview-title" hidden>
+                        <div class="preview-toolbar">
+                            <h3 id="preview-title">页面预览</h3>
+                            <label class="preview-layer-toggle">
+                                <input id="preview-layer-toggle" type="checkbox" aria-controls="preview-text-layer" disabled>
+                                显示 OCR 文字层
+                            </label>
+                        </div>
+                        <p id="preview-status" class="preview-status" role="status" hidden></p>
+                        <div id="preview-viewport" class="preview-viewport" tabindex="0" aria-labelledby="preview-title" hidden>
+                            <div id="preview-sheet" class="preview-sheet">
+                                <div id="preview-image" aria-hidden="true"></div>
+                                <div id="preview-text-layer" class="preview-text-layer" role="group" aria-label="OCR 文字层" hidden></div>
+                            </div>
+                        </div>
+                    </section>
                 </div>
             </section>
         </div>
