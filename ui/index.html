@@ -84,6 +84,12 @@
                                 <input id="preview-layer-toggle" type="checkbox" aria-controls="preview-text-layer" disabled>
                                 显示 OCR 文字层
                             </label>
+                            <div class="preview-zoom" role="group" aria-label="预览缩放">
+                                <button id="preview-zoom-out" type="button" aria-label="缩小" title="缩小" disabled>−</button>
+                                <output id="preview-zoom-value" aria-live="polite">100%</output>
+                                <button id="preview-zoom-in" type="button" aria-label="放大" title="放大" disabled>+</button>
+                                <button id="preview-fit-width" type="button" aria-pressed="true" disabled>适应宽度</button>
+                            </div>
                         </div>
                         <p id="preview-status" class="preview-status" role="status" hidden></p>
                         <div id="preview-viewport" class="preview-viewport" tabindex="0" aria-labelledby="preview-title" hidden>

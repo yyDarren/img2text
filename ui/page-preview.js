@@ -1,5 +1,9 @@
 // PDF.js 6.5.438 and its rendering assets are served with the frontend.
 const pdfAssets = new URL("./vendor/pdfjs/", import.meta.url);
+const FIT_WIDTH = 100;
+const MIN_ZOOM = 50;
+const MAX_ZOOM = 300;
+const ZOOM_STEP = 25;
 
 function createLine(line, measure, fontFamily) {
     if (!line.text || line.box?.length !== 4) return null;
@@ -57,12 +61,20 @@ export class PagePreview {
         this.sheet = root.querySelector("#preview-sheet");
         this.pageCanvas = root.querySelector("#preview-image");
         this.layer = root.querySelector("#preview-text-layer");
+        this.zoomIn = root.querySelector("#preview-zoom-in");
+        this.zoomOut = root.querySelector("#preview-zoom-out");
+        this.fitWidth = root.querySelector("#preview-fit-width");
+        this.zoomValue = root.querySelector("#preview-zoom-value");
         this.source = null;
         this.renderTask = null;
         this.request = 0;
         this.ocrPage = null;
+        this.zoom = FIT_WIDTH;
         this.measure = document.createElement("canvas").getContext("2d");
         this.toggle.addEventListener("change", () => this.updateLayer());
+        this.zoomIn.addEventListener("click", () => this.setZoom(this.zoom + ZOOM_STEP));
+        this.zoomOut.addEventListener("click", () => this.setZoom(this.zoom - ZOOM_STEP));
+        this.fitWidth.addEventListener("click", () => this.setZoom(FIT_WIDTH));
         this.resizeObserver = new ResizeObserver(() => this.updateLayer());
         this.resizeObserver.observe(this.sheet);
     }
@@ -81,6 +93,7 @@ export class PagePreview {
         this.viewport.hidden = true;
         this.toggle.disabled = true;
         this.layer.hidden = true;
+        this.updateZoom();
     }
 
     closeDocument() {
@@ -91,6 +104,7 @@ export class PagePreview {
 
     reset() {
         this.request += 1;
+        this.zoom = FIT_WIDTH;
         this.clearPage();
         this.closeDocument();
         this.root.hidden = true;
@@ -121,6 +135,37 @@ export class PagePreview {
 
         const { width, height } = this.sheet.getBoundingClientRect();
         this.layer.style.transform = `scale(${width / this.ocrPage.width}, ${height / this.ocrPage.height})`;
+    }
+
+    updateZoom() {
+        const ready = Boolean(this.ocrPage);
+        this.sheet.style.width = `${this.zoom}%`;
+        this.zoomValue.textContent = `${this.zoom}%`;
+        this.zoomOut.disabled = !ready || this.zoom === MIN_ZOOM;
+        this.zoomIn.disabled = !ready || this.zoom === MAX_ZOOM;
+        this.fitWidth.disabled = !ready;
+        this.fitWidth.setAttribute("aria-pressed", String(this.zoom === FIT_WIDTH));
+        this.updateLayer();
+    }
+
+    setZoom(value) {
+        const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
+        if (!this.ocrPage || zoom === this.zoom) return;
+
+        // Keep the point under the viewport center in view when the page changes size.
+        const viewport = this.viewport.getBoundingClientRect();
+        const centerX = viewport.left + this.viewport.clientLeft + this.viewport.clientWidth / 2;
+        const centerY = viewport.top + this.viewport.clientTop + this.viewport.clientHeight / 2;
+        const before = this.sheet.getBoundingClientRect();
+        const pageX = (centerX - before.left) / before.width;
+        const pageY = (centerY - before.top) / before.height;
+
+        this.zoom = zoom;
+        this.updateZoom();
+
+        const after = this.sheet.getBoundingClientRect();
+        this.viewport.scrollLeft += after.left + pageX * after.width - centerX;
+        this.viewport.scrollTop += after.top + pageY * after.height - centerY;
     }
 
     async renderPDF(source, ocrPage, request) {
@@ -188,13 +233,15 @@ export class PagePreview {
         }
 
         const request = ++this.request;
+        const newFile = this.source?.file !== file;
+        if (newFile) this.zoom = FIT_WIDTH;
         this.clearPage();
         this.root.hidden = false;
         const pdf = documentResult.type === "pdf";
         this.title.textContent = pdf ? "PDF 预览" : "图片预览";
         this.setStatus(pdf ? "正在渲染 PDF 页面…" : "正在加载图片…");
 
-        if (this.source?.file !== file) {
+        if (newFile) {
             this.closeDocument();
             this.source = { file, frames: documentResult.pages.length, loadingTask: null };
             if (pdf) this.source.document = this.loadDocument(this.source);
@@ -215,9 +262,10 @@ export class PagePreview {
             this.layer.replaceChildren(...lines);
             this.toggle.disabled = !lines.length;
             this.viewport.hidden = false;
+            this.viewport.scrollLeft = 0;
             this.viewport.scrollTop = 0;
             this.setStatus();
-            this.updateLayer();
+            this.updateZoom();
         } catch (error) {
             if (request === this.request) {
                 console.warn("Page preview rendering failed", error);
