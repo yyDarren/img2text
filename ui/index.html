@@ -25,7 +25,12 @@
             <section class="panel upload-panel" aria-labelledby="upload-title">
                 <div class="panel-header">
                     <h2 id="upload-title">上传文件</h2>
-                    <button type="button" id="clear-files" class="text-button" hidden>清空</button>
+                    <div class="upload-actions">
+                        <button type="button" id="clear-files" class="text-button" hidden>清空</button>
+                        <button type="button" id="open-camera" class="camera-open" aria-label="拍照上传" title="拍照上传" aria-haspopup="dialog" aria-controls="camera-dialog">
+                            <span class="camera-icon" aria-hidden="true"></span>
+                        </button>
+                    </div>
                 </div>
 
                 <form id="ocr-form">
@@ -108,5 +113,35 @@
             <span>支持 MCP Streamable HTTP</span>
         </footer>
     </main>
+
+    <dialog id="camera-dialog" class="camera-dialog" aria-labelledby="camera-title">
+        <div class="camera-header">
+            <h2 id="camera-title">拍照</h2>
+            <button type="button" id="close-camera" class="camera-close" aria-label="关闭拍照" autofocus>×</button>
+        </div>
+        <div class="camera-body">
+            <div class="camera-main">
+                <div class="camera-screen">
+                    <video id="camera-video" autoplay muted playsinline aria-label="相机实时预览"></video>
+                    <p id="camera-status" role="status">正在加载相机画面…</p>
+                </div>
+                <div class="camera-capture-row">
+                    <p id="camera-feedback" role="status" hidden></p>
+                    <button type="button" id="capture-photo" class="button secondary" disabled>
+                        <span class="camera-icon" aria-hidden="true"></span>拍照
+                    </button>
+                </div>
+            </div>
+            <section class="camera-photos" aria-labelledby="camera-photos-title">
+                <h3 id="camera-photos-title">已拍照片 <span id="camera-photo-count" aria-live="polite">0</span></h3>
+                <p id="camera-empty">拍摄的照片会显示在这里。</p>
+                <ul id="camera-photo-list" class="camera-photo-list" aria-label="待确认照片"></ul>
+            </section>
+        </div>
+        <div class="camera-footer">
+            <button type="button" id="cancel-camera" class="button secondary">取消</button>
+            <button type="button" id="confirm-photos" class="button camera-confirm" disabled>确定</button>
+        </div>
+    </dialog>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { CameraCapture } from "./camera-capture.js";
 import { PagePreview } from "./page-preview.js";
 
 const byId = (id) => document.getElementById(id);
@@ -6,6 +7,7 @@ const fileList = byId("file-list");
 const dropZone = byId("drop-zone");
 const chooseFiles = byId("choose-files");
 const clearFiles = byId("clear-files");
+const openCamera = byId("open-camera");
 const submitButton = byId("submit-ocr");
 const uploadError = byId("upload-error");
 const resultPanel = byId("result-panel");
@@ -21,12 +23,24 @@ const pagePreview = new PagePreview(byId("page-preview"));
 
 const maxFiles = 20;
 const mib = 1024 * 1024;
+const maxFileBytes = 25 * mib;
+const maxBatchBytes = 100 * mib;
 const supported = /\.(jpe?g|png|webp|bmp|tiff?|pdf)$/i;
 let queue = [];
 let pending = false;
 let result = null;
 let entries = [];
 let resultFiles = new Map();
+
+const camera = new CameraCapture(openCamera, byId("camera-dialog"), {
+    getCapacity: () => ({
+        files: maxFiles - queue.length,
+        bytes: maxBatchBytes - queue.reduce((sum, file) => sum + file.size, 0),
+        maxFileBytes,
+    }),
+    onConfirm: addFiles,
+    onError: showError,
+});
 
 function showError(message = "") {
     uploadError.textContent = message;
@@ -44,6 +58,7 @@ function renderQueue() {
     clearFiles.hidden = queue.length === 0;
     clearFiles.disabled = pending;
     chooseFiles.disabled = pending;
+    openCamera.disabled = pending;
     submitButton.disabled = pending || queue.length === 0;
     submitButton.firstChild.textContent = pending ? "正在识别…" : "开始识别 ";
 
@@ -84,9 +99,9 @@ function addFiles(files) {
             rejected.add(`“${file.name}”的格式不受支持。`);
         } else if (names.has(file.name)) {
             rejected.add(`“${file.name}”与队列中的文件重名。`);
-        } else if (!file.size || file.size > 25 * mib) {
+        } else if (!file.size || file.size > maxFileBytes) {
             rejected.add(`“${file.name}”为空或超过 25 MiB。`);
-        } else if (queue.length >= maxFiles || totalSize + file.size > 100 * mib) {
+        } else if (queue.length >= maxFiles || totalSize + file.size > maxBatchBytes) {
             rejected.add("当前批次已达到文件数量或总大小限制。");
         } else {
             names.add(file.name);
@@ -201,6 +216,7 @@ dropZone.addEventListener("drop", (event) => {
 byId("ocr-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (pending || !queue.length) return;
+    camera.close();
     const form = new FormData();
     const submittedFiles = new Map(queue.map((file) => [file.name, file]));
     for (const file of queue) form.append("files", file);
