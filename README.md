@@ -197,12 +197,18 @@ PYTHONPATH="/opt/img2text-deps${PYTHONPATH:+:$PYTHONPATH}" \
 
 ## 工程结构
 
+第一次读代码，建议从[源码阅读指南](docs/源码阅读指南.md)开始。指南用一张图片和一份双页 PDF 串起网页提交、接口校验、模型推理和文字层预览，并列出建议的断点与回归测试。
+
 | 路径 | 职责 |
 | --- | --- |
 | `app/main.py` | 提供网页、Swagger、REST API 和 MCP 入口，处理请求校验与返回。 |
-| `app/ocr.py` | 校验批次、解码图片、渲染 PDF、选择推理设备并生成逐页结果。 |
+| `app/contracts.py` | 定义批次输入、校验规则、文件错误和返回模型。 |
+| `app/ocr.py` | 管理批次锁和推理引擎，逐文件、逐页识别并还原坐标。 |
+| `app/pages.py` | 渲染 PDF、解码图片帧并准备模型所需的像素数组。 |
 | `app/settings.py` | 加载配置，定位网页、配置文件和相对模型路径。 |
-| `ui/` | 上传网页、结果查看和 JSON 导出。 |
+| `ui/app.js`、`ui/results.js` | 分别管理上传队列与识别请求、结果展示与导出。 |
+| `ui/camera-capture.js`、`ui/page-preview.js`、`ui/image-preview-worker.js` | 管理拍照、页面预览和图片帧解码。 |
+| `tests/` | 接口、识别流程和配置回归测试，可用 `python -m unittest discover -s tests -v` 运行。 |
 | `configs/` | 服务监听和 OCR 模型配置。 |
 | `wheels/` | Linux 容器离线安装所需的 Python wheel。 |
 | `start.bat`、`start.sh` | Windows 启动，以及 Linux 依赖安装、检查和启动。 |

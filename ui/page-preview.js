@@ -1,10 +1,15 @@
-// PDF.js 6.5.438 and its rendering assets are served with the frontend.
+/**
+ * 在本地文件渲染的底图上叠加 OCR 文字。底图可缩小，文字坐标始终以服务端页面为准。
+ * PDF.js 和渲染资源随工作台一起部署，首次预览 PDF 时才加载。
+ */
 const pdfAssets = new URL("./vendor/pdfjs/", import.meta.url);
+const IMAGE_PREVIEW_MAX_SIDE = 2400;
 const FIT_WIDTH = 100;
 const MIN_ZOOM = 50;
 const MAX_ZOOM = 300;
 const ZOOM_STEP = 25;
 
+/** 用左上、右上、左下三个顶点确定方向，把可选中的文字对齐到倾斜的检测框。 */
 function createLine(line, measure, fontFamily) {
     if (!line.text || line.box?.length !== 4) return null;
     const [topLeft, topRight, , bottomLeft] = line.box;
@@ -30,12 +35,14 @@ function createLine(line, measure, fontFamily) {
     const text = document.createElement("span");
     text.textContent = line.text;
     measure.font = `${fontSize}px ${fontFamily}`;
+    // 字体与原件可能不同，按浏览器实测宽度横向拉伸以匹配文字框。
     const textWidth = measure.measureText(line.text).width;
     if (textWidth > 0) text.style.transform = `scaleX(${width / textWidth})`;
     box.append(text);
     return box;
 }
 
+/** 每次解码独占一个 Worker。取消、成功和失败都会终止它，释放帧缓冲区。 */
 function decodeImageFrame(file, frame) {
     const worker = new Worker(new URL("./image-preview-worker.js", import.meta.url));
     let cancel;
@@ -79,6 +86,67 @@ export class PagePreview {
         this.resizeObserver.observe(this.sheet);
     }
 
+    /**
+     * 切换同一文档的页时复用 PDF 加载任务与缩放比例，切换文件才重置。
+     * @param {File | undefined} file 提交时保存的原文件。
+     * @param {Object} documentResult 该文件的成功结果。
+     * @param {Object} ocrPage 当前页的像素尺寸、文本和行坐标。
+     */
+    async show(file, documentResult, ocrPage) {
+        if (!file) {
+            this.reset();
+            return;
+        }
+
+        // 原生图片解码等任务无法中途取消。每次等待后核对序号，防止旧页覆盖新页。
+        const request = ++this.request;
+        const newFile = this.source?.file !== file;
+        if (newFile) this.zoom = FIT_WIDTH;
+        this.clearPage();
+        this.root.hidden = false;
+        const pdf = documentResult.type === "pdf";
+        this.title.textContent = pdf ? "PDF 预览" : "图片预览";
+        this.setStatus(pdf ? "正在渲染 PDF 页面…" : "正在加载图片…");
+
+        if (newFile) {
+            this.closeDocument();
+            this.source = { file, frames: documentResult.pages.length, loadingTask: null };
+            if (pdf) this.source.document = this.loadDocument(this.source);
+        }
+
+        try {
+            const canvas = pdf
+                ? await this.renderPDF(this.source, ocrPage, request)
+                : await this.renderImage(this.source, ocrPage, request);
+            if (request !== this.request || !canvas) return;
+
+            this.displayPage(canvas, ocrPage);
+        } catch (error) {
+            if (request === this.request) {
+                console.warn("Page preview rendering failed", error);
+                this.setStatus("无法加载预览。点击上方的识别文本仍可查看结果。");
+            }
+        } finally {
+            if (request === this.request) this.renderTask = null;
+        }
+    }
+
+    displayPage(canvas, ocrPage) {
+        this.ocrPage = ocrPage;
+        this.pageCanvas.replaceChildren(canvas);
+        this.layer.style.width = `${ocrPage.width}px`;
+        this.layer.style.height = `${ocrPage.height}px`;
+        const fontFamily = getComputedStyle(this.layer).fontFamily;
+        const lines = ocrPage.lines.map((line) => createLine(line, this.measure, fontFamily)).filter(Boolean);
+        this.layer.replaceChildren(...lines);
+        this.toggle.disabled = !lines.length;
+        this.viewport.hidden = false;
+        this.viewport.scrollLeft = 0;
+        this.viewport.scrollTop = 0;
+        this.setStatus();
+        this.updateZoom();
+    }
+
     setStatus(message = "") {
         this.status.textContent = message;
         this.status.hidden = !message;
@@ -102,6 +170,7 @@ export class PagePreview {
         source?.loadingTask?.destroy().catch(() => {});
     }
 
+    /** 离开当前文件时使未完成的异步任务失效，同时释放 PDF 文档。 */
     reset() {
         this.request += 1;
         this.zoom = FIT_WIDTH;
@@ -129,6 +198,7 @@ export class PagePreview {
         return source.loadingTask.promise;
     }
 
+    // 按实际显示宽高分别计算比例，窗口或缩放变化时无需重新推理。
     updateLayer() {
         this.layer.hidden = !this.ocrPage || !this.toggle.checked || this.toggle.disabled;
         if (this.layer.hidden) return;
@@ -152,7 +222,7 @@ export class PagePreview {
         const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
         if (!this.ocrPage || zoom === this.zoom) return;
 
-        // Keep the point under the viewport center in view when the page changes size.
+        // 先记录视口中心在页面上的相对位置，缩放后通过滚动保持同一阅读位置。
         const viewport = this.viewport.getBoundingClientRect();
         const centerX = viewport.left + this.viewport.clientLeft + this.viewport.clientWidth / 2;
         const centerY = viewport.top + this.viewport.clientTop + this.viewport.clientHeight / 2;
@@ -174,6 +244,7 @@ export class PagePreview {
         const page = await pdf.getPage(ocrPage.page);
         if (request !== this.request) return null;
 
+        // PDF.js 与服务端 PDFium 的像素取整可能不同，先依照 OCR 尺寸确定视口。
         const original = page.getViewport({ scale: 1 });
         const scale = Math.min(ocrPage.width / original.width, ocrPage.height / original.height);
         const viewport = page.getViewport({ scale });
@@ -199,20 +270,21 @@ export class PagePreview {
             try {
                 bitmap = await createImageBitmap(source.file, { imageOrientation: "from-image" });
             } catch {
-                // TIFF and other images without native browser decoding use the frame worker.
+                // TIFF 等原生解码失败的单帧图片也交给帧解码 Worker。
             }
         }
 
         try {
             if (request !== this.request) return null;
             if (!bitmap) {
+                // OCR 帧号从 1 开始，Worker 使用从 0 开始的数组下标。
                 const task = decodeImageFrame(source.file, ocrPage.page - 1);
                 this.renderTask = task;
                 bitmap = await task.promise;
             }
             if (request !== this.request) return null;
 
-            const scale = Math.min(1, 2400 / Math.max(ocrPage.width, ocrPage.height));
+            const scale = Math.min(1, IMAGE_PREVIEW_MAX_SIDE / Math.max(ocrPage.width, ocrPage.height));
             const canvas = document.createElement("canvas");
             canvas.width = Math.max(1, Math.round(ocrPage.width * scale));
             canvas.height = Math.max(1, Math.round(ocrPage.height * scale));
@@ -223,56 +295,6 @@ export class PagePreview {
             return canvas;
         } finally {
             bitmap?.close();
-        }
-    }
-
-    async show(file, documentResult, ocrPage) {
-        if (!file) {
-            this.reset();
-            return;
-        }
-
-        const request = ++this.request;
-        const newFile = this.source?.file !== file;
-        if (newFile) this.zoom = FIT_WIDTH;
-        this.clearPage();
-        this.root.hidden = false;
-        const pdf = documentResult.type === "pdf";
-        this.title.textContent = pdf ? "PDF 预览" : "图片预览";
-        this.setStatus(pdf ? "正在渲染 PDF 页面…" : "正在加载图片…");
-
-        if (newFile) {
-            this.closeDocument();
-            this.source = { file, frames: documentResult.pages.length, loadingTask: null };
-            if (pdf) this.source.document = this.loadDocument(this.source);
-        }
-
-        try {
-            const canvas = pdf
-                ? await this.renderPDF(this.source, ocrPage, request)
-                : await this.renderImage(this.source, ocrPage, request);
-            if (request !== this.request || !canvas) return;
-
-            this.ocrPage = ocrPage;
-            this.pageCanvas.replaceChildren(canvas);
-            this.layer.style.width = `${ocrPage.width}px`;
-            this.layer.style.height = `${ocrPage.height}px`;
-            const fontFamily = getComputedStyle(this.layer).fontFamily;
-            const lines = ocrPage.lines.map((line) => createLine(line, this.measure, fontFamily)).filter(Boolean);
-            this.layer.replaceChildren(...lines);
-            this.toggle.disabled = !lines.length;
-            this.viewport.hidden = false;
-            this.viewport.scrollLeft = 0;
-            this.viewport.scrollTop = 0;
-            this.setStatus();
-            this.updateZoom();
-        } catch (error) {
-            if (request === this.request) {
-                console.warn("Page preview rendering failed", error);
-                this.setStatus("无法加载预览。点击上方的识别文本仍可查看结果。");
-            }
-        } finally {
-            if (request === this.request) this.renderTask = null;
         }
     }
 }

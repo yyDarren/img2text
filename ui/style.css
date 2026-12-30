@@ -60,9 +60,7 @@ button:disabled { cursor: default; }
 .docs-link span { margin-left: 4px; color: var(--green); }
 .docs-link:hover { background: #f0f6f1; }
 
-.intro { padding: 59px 0 34px; }
-.intro h1 { margin: 0 0 12px; font-size: clamp(30px, 4.3vw, 46px); line-height: 1.25; letter-spacing: -.045em; }
-.intro p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.8; }
+/* 桌面端左侧上传、右侧查看结果，窄屏改为单列。 */
 .workspace { display: grid; grid-template-columns: minmax(300px, .85fr) minmax(0, 1.725fr); gap: 22px; align-items: start; }
 .panel {
     min-width: 0;
@@ -302,6 +300,7 @@ button:disabled { cursor: default; }
 }
 .preview-sheet { position: relative; margin-inline: auto; overflow: hidden; background: #fff; box-shadow: 0 1px 5px #1b28232b; }
 .preview-sheet canvas { display: block; width: 100%; height: auto; }
+/* 文字层与底图共用左上角原点，缩放比例由 PagePreview.updateLayer 计算。 */
 .preview-text-layer { position: absolute; top: 0; left: 0; transform-origin: top left; user-select: text; }
 .preview-ocr-line {
     position: absolute;
@@ -448,7 +447,6 @@ button:disabled { cursor: default; }
 
 @media (max-width: 780px) {
     .shell { width: calc(100% - 40px); }
-    .intro { padding-top: 39px; padding-bottom: 25px; }
     .workspace { grid-template-columns: 1fr; gap: 15px; }
     .panel { min-height: 0; }
     .placeholder { min-height: 226px; }
